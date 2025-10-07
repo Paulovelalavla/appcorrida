@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Treino de Corrida</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js para gráficos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.1/dist/chart.min.js"></script>
+    <!-- html2pdf.js para download em PDF (mantido apenas para simular download) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        /* Define a fonte Inter (ou fallback sans-serif) */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb; /* Fundo suave */
+            color: #1f2937;
+        }
+
+        /* Estilos de cores verde e azul arrojados (linhas contínuas) */
+        .header-bg {
+            background: linear-gradient(135deg, #10b981 0%, #3b82f6 100%); /* Verde Esmeralda para Azul Royal */
+            color: white;
+            padding: 1.5rem 0;
+            border-bottom-left-radius: 1.5rem;
+            border-bottom-right-radius: 1.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .card-shadow {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Estilo para inputs e selects */
+        .form-input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 2px solid #e5e7eb;
+            border-radius: 0.5rem;
+            transition: all 0.2s;
+        }
+
+        .form-input:focus {
+            border-color: #3b82f6; /* Azul no foco */
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5);
+        }
+
+        /* Botões arrojados */
+        .btn-primary {
+            background-color: #10b981; /* Verde esmeralda */
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        .btn-primary:hover {
+            background-color: #059669; /* Verde mais escuro */
+            transform: translateY(-1px);
+        }
+        
+        /* Estilo do Calendário (para visualização mobile) */
+        .calendar-container {
+            overflow-x: auto; /* Permite rolagem horizontal em telas pequenas */
+        }
+
+        .calendar {
+            /* Ocupa a largura máxima */
+            width: 100%;
+            min-width: 600px; /* Garante que o calendário não encolha demais em mobile */
+            display: grid;
+            grid-template-columns: repeat(7, minmax(80px, 1fr)); /* Colunas com largura mínima */
+            gap: 0.25rem;
+        }
+        
+        .calendar-header-day {
+            background-color: #d1d5db;
+            color: #374151;
+            padding: 0.5rem;
+            font-weight: 700;
+            text-align: center;
+            border-radius: 0.375rem;
+        }
+
+        .calendar-cell {
+            background-color: #f3f4f6;
+            padding: 0.5rem;
+            border-radius: 0.375rem;
+            min-height: 5rem;
+            font-size: 0.875rem;
+            line-height: 1.25;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            text-align: center;
+        }
+
+        .week-number {
+            font-size: 0.75rem;
+            color: #6b7280;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+        
+        /* Estilos para Cores de Treino */
+        .main-run { background-color: #d1fae5; color: #065f46; border: 1px solid #10b981; } 
+        .intensity-run { background-color: #dbeafe; color: #1e40af; border: 1px solid #3b82f6; } 
+        .strength-day { background-color: #fef3c7; color: #92400e; border: 1px solid #f59e0b; } 
+        .rest-day { background-color: #fecaca; color: #991b1b; border: 1px solid #ef4444; } 
+        .active-rest { background-color: #ede9fe; color: #5b21b6; border: 1px solid #8b5cf6; } 
+        .taper-day { background-color: #fffbeb; color: #92400e; border: 1px solid #fbbf24; } 
+        .regen-run { background-color: #e0f2fe; color: #0284c7; border: 1px solid #38bdf8; } 
+        .beginner-interval { background-color: #fff7ed; color: #9a3412; border: 2px dashed #f59e0b; } 
+        .cooper-12 { background-color: #fef2f2; color: #991b1b; border: 2px solid #f87171; }
+        
+        /* Estilo para a Tab ativa */
+        .tab-active {
+            border-color: #3b82f6;
+            color: #3b82f6;
+            font-weight: 700;
+            background-color: white;
+            border-bottom-width: 0;
+            border-top-left-radius: 0.5rem;
+            border-top-right-radius: 0.5rem;
+        }
+        /* Estilos do Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.6);
+            padding-top: 60px;
+        }
+
+        .modal-content {
+            background-color: #fefefe;
+            margin: 5% auto;
+            padding: 20px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 600px;
+            position: relative;
+        }
+
+        .close-button {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .close-button:hover,
+        .close-button:focus {
+            color: #000;
+            text-decoration: none;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+
+    <!-- Header -->
+    <header class="header-bg text-center mb-8 rounded-xl">
+        <h1 class="text-3xl font-extrabold tracking-tight">Planilha de Treino de Corrida</h1>
+        <p class="mt-2 text-lg opacity-90">Personalize seu plano para sua próxima prova!</p>
+    </header>
+
+    <!-- Formulário de Entrada -->
+    <div id="input-form" class="bg-white p-6 sm:p-8 rounded-xl card-shadow mb-8">
+        <h2 class="text-2xl font-semibold mb-6 text-gray-800 border-b pb-2">Suas Informações de Corrida</h2>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            <!-- Nível de Treinamento -->
+            <div>
+                <label for="level" class="block text-sm font-medium text-gray-700 mb-1">Nível de Treinamento</label>
+                <select id="level" class="form-input">
+                    <option value="iniciante">Iniciante (Corre até 5km)</option>
+                    <option value="intermediario">Intermediário (Corre 5km a 10km)</option>
+                    <option value="avancado">Avançado (Corre 10km com dificuldade em 15km)</option>
+                    <option value="atleta_amador">Atleta Amador (Deseja 21km ou 42km)</option>
+                </select>
+            </div>
+
+            <!-- CAMPO: Tempo de Pausa/Inatividade -->
+            <div>
+                <label for="layoffTime" class="block text-sm font-medium text-gray-700 mb-1 font-bold text-red-600">
+                    Tempo sem correr (Define o Volume Inicial)
+                </label>
+                <select id="layoffTime" class="form-input border-red-400">
+                    <option value="active">Ativo (Menos de 4 semanas de pausa)</option>
+                    <option value="moderate">4 a 6 semanas de pausa</option>
+                    <option value="long">8 ou mais semanas de pausa</option>
+                </select>
+            </div>
+            
+            <!-- Sexo/Gênero para VO2 Máx -->
+            <div>
+                <label for="gender" class="block text-sm font-medium text-gray-700 mb-1">Seu Gênero (para VO2 Máx)</label>
+                <select id="gender" class="form-input">
+                    <option value="homem">Homem</option>
+                    <option value="mulher">Mulher</option>
+                </select>
+            </div>
+
+            <!-- Objetivo (Distância da prova que deseja fazer) -->
+            <div>
+                <label for="goal" class="block text-sm font-medium text-gray-700 mb-1">Objetivo (distância da prova que deseja fazer - km)</label>
+                <select id="goal" class="form-input">
+                    <option value="5">5 km</option>
+                    <option value="10">10 km</option>
+                    <option value="15">15 km</option>
+                    <option value="21.1">Meia Maratona (21.1 km)</option>
+                    <option value="42.2">Maratona (42.2 km)</option>
+                </select>
+            </div>
+
+            <!-- Frequência de Treinos (Quantas vezes por semana tem disponível) -->
+            <div>
+                <label for="frequency" class="block text-sm font-medium text-gray-700 mb-1">Quantas vezes por semana tem disponível para treinar?</label>
+                <select id="frequency" class="form-input">
+                    <option value="2">2 vezes por semana</option>
+                    <option value="3">3 vezes por semana</option>
+                    <option value="4">4 vezes por semana</option>
+                    <option value="5">5 vezes por semana</option>
+                    <option value="6">6 vezes por semana</option>
+                    <option value="7">7 vezes por semana (Não recomendado)</option>
+                </select>
+            </div>
+
+            <!-- Data da Sua Prova -->
+            <div>
+                <label for="exam-date" class="block text-sm font-medium text-gray-700 mb-1">Data da Sua Prova</label>
+                <input type="date" id="exam-date" class="form-input" value="2026-03-31">
+            </div>
+
+            <!-- Campo Pace: Distância Percorrida -->
+            <div>
+                <label for="max-distance" class="block text-sm font-medium text-gray-700 mb-1">Teste de Nível: Maior Distância Percorrida (km)</label>
+                <input type="number" id="max-distance" class="form-input" placeholder="Ex: 5" value="5" min="0.1">
+            </div>
+
+            <!-- Campo Pace: Tempo Feito -->
+            <div>
+                <label for="time-minutes" class="block text-sm font-medium text-gray-700 mb-1">Teste de Nível: Tempo Total (Minutos)</label>
+                <input type="number" id="time-minutes" class="form-input" placeholder="Ex: 30" value="30" min="1">
+            </div>
+            
+            <!-- Mensagem de Validação (Onde aparecerá a NOTIFICAÇÃO DE BLOQUEIO) -->
+            <div id="validation-message" class="md:col-span-2 hidden"></div>
+
+        </div>
+
+        <button onclick="generatePlan()" class="btn-primary w-full mt-8">Gerar Plano de Treino</button>
+        
+        <!-- FALE CONOSCO VIA WHATSAPP (NOVO BOTÃO) -->
+        <a 
+            href="https://wa.me/551161528067?text=Ol%C3%A1%2C+tenho+uma+d%C3%BAvida+sobre+o+Plano+de+Corrida." 
+            target="_blank" 
+            class="block mt-4 text-center text-sm font-semibold text-white bg-green-500 hover:bg-green-600 p-3 rounded-lg transition duration-150 shadow-md">
+            <!-- NÚMERO DE TELEFONE ATUALIZADO: 551161528067 -->
+            💬 Fale Conosco via WhatsApp: (11) 61528-067 (Tire Dúvidas Rápidas)
+        </a>
+        <!-- FIM FALE CONOSCO VIA WHATSAPP -->
+    </div>
+
+    <!-- Resultados (Planilha e Orientações) -->
+    <div id="plan-output" class="hidden">
+        
+        <!-- Navegação por Abas (AGORA SÃO 3 ABAS COMPACTAS) -->
+        <div class="flex border-b border-gray-300 mb-6 overflow-x-auto">
+            <button id="tab-schedule" onclick="switchTab('schedule')" class="flex-shrink-0 px-3 sm:px-4 py-3 border border-transparent text-xs sm:text-sm -mb-px text-gray-500 hover:text-gray-800 transition duration-150 ease-in-out">
+                Planilha (Calendário)
+            </button>
+            <button id="tab-indicators" onclick="switchTab('indicators')" class="flex-shrink-0 px-3 sm:px-4 py-3 border border-transparent text-xs sm:text-sm -mb-px text-gray-500 hover:text-gray-800 transition duration-150 ease-in-out">
+                Indicadores & Gráfico
+            </button>
+             <button id="tab-guidance" onclick="switchTab('guidance')" class="flex-shrink-0 px-3 sm:px-4 py-3 border border-transparent text-xs sm:text-sm -mb-px text-gray-500 hover:text-gray-800 transition duration-150 ease-in-out">
+                Guia Técnico
+            </button>
+        </div>
+
+        <!-- Conteúdo da Aba 1: Planilha (Calendário) -->
+        <div id="content-schedule" class="tab-content">
+            
+            <!-- Plano de Treino (Calendário) -->
+            <div id="plan-content" class="bg-white p-6 sm:p-8 rounded-xl card-shadow mb-8">
+                <h2 class="text-2xl font-semibold mb-6 text-gray-800 border-b pb-2">Seu Plano Semanal e Mensal</h2>
+                
+                <div class="calendar-container">
+                    <div id="training-calendar" class="calendar">
+                        <!-- O calendário será gerado aqui -->
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+        
+        <!-- Conteúdo da Aba 2: Dashboard e Gráfico (Separado) -->
+        <div id="content-indicators" class="tab-content hidden">
+            
+             <!-- INDICADORES DE VOLUME -->
+            <div id="volume-indicators" class="bg-white p-6 sm:p-8 rounded-xl card-shadow mb-8">
+                <h2 class="text-2xl font-semibold mb-6 text-gray-800 border-b pb-2">Seus Indicadores Chave de Volume e Performance</h2>
+                <div id="indicators-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <!-- Cards de Métricas (Pace e VO2 Máx inclusos) serão injetados aqui -->
+                </div>
+            </div>
+            
+             <!-- Gráfico de Progressão -->
+            <div class="bg-white p-6 sm:p-8 rounded-xl card-shadow mb-8">
+                <h2 class="text-2xl font-semibold mb-6 text-gray-800 border-b pb-2">Progressão de Volume Semanal (km)</h2>
+                <!-- Chave de Cores para o gráfico -->
+                <div class="flex flex-wrap gap-4 text-sm font-medium mb-4">
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-full mr-1 bg-blue-500"></span> Base/Adaptação</span>
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-full mr-1 bg-green-500"></span> Descanso/Recuperação</span>
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-full mr-1 bg-orange-600"></span> Choque (Intensidade)</span>
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-full mr-1 bg-red-600"></span> Taper (Mais Crítico)</span>
+                </div>
+                <div class="h-64 sm:h-80">
+                    <canvas id="volumeChart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Conteúdo da Aba 3: Orientações Técnicas (Separado) -->
+        <div id="content-guidance" class="tab-content hidden">
+            <!-- Orientações Técnicas (Antiga Aba 3) -->
+            <div id="technical-guidance" class="bg-white p-6 sm:p-8 rounded-xl card-shadow mb-8">
+                 <!-- O conteúdo técnico e as novas orientações de calçado serão geradas aqui -->
+            </div>
+        </div>
+
+        <!-- Botão de Dúvidas Comuns (FAQ) - SUBSTITUINDO DOWNLOAD -->
+        <div class="text-center mb-8">
+            <button onclick="openFaqModal()" class="btn-primary w-full md:w-auto bg-gray-600 hover:bg-gray-700">Tirar Dúvidas Comuns (FAQ)</button>
+            <p id="download-message" class="mt-2 text-sm text-gray-600 hidden">Clique para ver as perguntas mais frequentes sobre o plano.</p>
+        </div>
+    </div>
+    
+    <!-- Modal de FAQ - REUTILIZADO do Modal de Pagamento -->
+    <div id="faqModal" class="modal">
+        <div class="modal-content card-shadow">
+            <span class="close-button" onclick="closeFaqModal()">&times;</span>
+            <h3 class="text-2xl font-bold mb-4 text-gray-800 border-b pb-2">Perguntas Frequentes (FAQ)</h3>
+            
+            <div class="space-y-4">
+                
+                <!-- FAQ Item 1 -->
+                <details class="group bg-gray-50 p-4 rounded-lg border border-gray-200">
+                    <summary class="flex justify-between items-center cursor-pointer font-semibold text-gray-800 hover:text-blue-600 transition duration-150">
+                        O plano é seguro para quem está voltando de lesão?
+                        <svg class="w-5 h-5 transition-transform duration-300 transform group-open:rotate-180 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </summary>
+                    <p class="mt-2 text-sm text-gray-600">
+                        O plano de corrida considera o seu **Tempo sem correr** no volume inicial. Se você está retornando de uma lesão, selecione "8 ou mais semanas de pausa" e consulte seu fisioterapeuta/médico. A periodização é conservadora, mas o acompanhamento profissional é fundamental para um retorno seguro.
+                    </p>
+                </details>
+
+                <!-- FAQ Item 2 -->
+                <details class="group bg-gray-50 p-4 rounded-lg border border-gray-200">
+                    <summary class="flex justify-between items-center cursor-pointer font-semibold text-gray-800 hover:text-blue-600 transition duration-150">
+                        Posso substituir a "Corrida Longa" por outro treino?
+                        <svg class="w-5 h-5 transition-transform duration-300 transform group-open:rotate-180 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </summary>
+                    <p class="mt-2 text-sm text-gray-600">
+                        Não é recomendado, pois a **Corrida Longa** é o pilar fundamental para adaptações cardiovasculares e musculares, especialmente para Meias e Maratonas. No entanto, se precisar, você pode substituir por um treino de **Bike/Ciclismo de longa duração** (com duração em tempo equivalente, não em distância), mantendo a Zona 2 (Fácil).
+                    </p>
+                </details>
+                
+                <!-- FAQ Item 3 -->
+                <details class="group bg-gray-50 p-4 rounded-lg border border-gray-200">
+                    <summary class="flex justify-between items-center cursor-pointer font-semibold text-gray-800 hover:text-blue-600 transition duration-150">
+                        Por que a Musculação é um dia essencial no meu plano?
+                        <svg class="w-5 h-5 transition-transform duration-300 transform group-open:rotate-180 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </summary>
+                    <p class="mt-2 text-sm text-gray-600">
+                        O treino de Força/Musculação tem dois objetivos: **Prevenção de Lesões** (fortalecendo músculos e articulações) e **Aumento de Potência** (melhorando a economia de corrida). Se você pular a força, a chance de sofrer uma lesão de sobrecarga aumenta significativamente.
+                    </p>
+                </details>
+                
+            </div>
+            
+            <div class="mt-6 text-center">
+                 <button onclick="closeFaqModal()" class="btn-primary w-full md:w-auto bg-blue-600 hover:bg-blue-700">Fechar e Voltar ao Plano</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        // Variáveis globais para o gráfico
+        let volumeChartInstance = null;
+        let paceZones = {}; // Global para armazenar as zonas de pace calculadas
+        
+        // --- CONFIGURAÇÃO COOPER 12 ADAPTADO ---
+        const COOPER_SESSION_LIMIT = 10;
+        const COOPER_TIME_MINUTES = 12;
+
+        const COOPER_PARAMS = {
+            'iniciante': { start: 900, increment: 50 },
+            'intermediario': { start: 1200, increment: 100 },
+            'avancado': { start: 1500, increment: 100 },
+            'atleta_amador': { start: 1500, increment: 100 },
+        };
+        // --- FIM CONFIGURAÇÃO COOPER 12 ADAPTADO ---
+        
+        // --- CONFIGURAÇÃO ESTÁTICA DO PLANO DE TREINO (Corrigida) ---
+        const baseScheduleTemplates = {
+            2: ['Descanso Passivo', 'Corrida Principal', 'Descanso Passivo', 'Descanso Passivo', 'Descanso Passivo', 'Corrida Fácil', 'Descanso Passivo'],
+            3: ['Descanso Passivo', 'Corrida Principal', 'Descanso Passivo', 'Corrida Média', 'Descanso Passivo', 'Corrida Longa', 'Descanso Passivo'], 
+            4: ['Descanso Passivo', 'Corrida Principal', 'Descanso Passivo', 'Treino Força/Intensidade', 'Corrida Fácil', 'Corrida Longa', 'Descanso Passivo'], 
+            5: ['Descanso Passivo', 'Corrida Principal', 'Descanso Passivo', 'Corrida Fácil', 'Treino Força/Intensidade', 'Corrida Longa', 'Descanso Passivo'], 
+            6: ['Descanso Passivo', 'Corrida Principal', 'Corrida Fácil', 'Treino Força/Intensidade', 'Corrida Média', 'Corrida Longa', 'Corrida Regenerativa'],
+            7: ['Descanso Ativo (Mobilidade)', 'Corrida Principal', 'Corrida Fácil', 'Treino Força/Intensidade', 'Corrida Média', 'Corrida Longa', 'Corrida Regenerativa'] 
+        };
+        // --- FIM CONFIGURAÇÃO ESTÁTICA DO PLANO DE TREINO ---
+
+
+        // Função auxiliar para substituir alert()
+        function showTemporaryMessage(message, type) {
+            let messageBox = document.getElementById('temp-message-box');
+            
+            if (!messageBox) {
+                messageBox = document.createElement('div');
+                messageBox.id = 'temp-message-box';
+                messageBox.className = 'fixed top-4 right-4 p-4 rounded-lg shadow-xl z-50 text-white transition-opacity duration-500';
+                document.body.appendChild(messageBox);
+            }
+
+            if (type === 'error') {
+                messageBox.style.backgroundColor = '#ef4444'; // Red-500
+            } else {
+                messageBox.style.backgroundColor = '#10b981'; // Green-500
+            }
+            
+            messageBox.textContent = message;
+            messageBox.style.opacity = '1';
+            
+            setTimeout(() => {
+                messageBox.style.opacity = '0';
+            }, 4000);
+        }
+        
+        // Função para exibir mensagens de validação/recomendação (Notificação de Bloqueio)
+        function showValidationRecommendation(message) {
+            const valMessageEl = document.getElementById('validation-message');
+            
+            const recommendation = `
+                <h3 class="text-xl font-bold mb-3 text-red-700">🚨 Planilha Bloqueada - Inelegível para Prova de Longa Distância</h3>
+                <p class="font-bold mb-3">Você escolheu um objetivo de 21.1km ou 42.2km, mas o plano não pode ser gerado porque:</p>
+                <ul class="list-disc list-inside ml-4 text-sm space-y-1">
+                    ${message}
+                </ul>
+                <p class="font-semibold mt-4">Recomendação:</p>
+                <p class="text-sm">Ajuste a 'Frequência de Treinos' para 3 dias ou mais e/ou a 'Data da Sua Prova' para um prazo mínimo de 6 meses (26 semanas).</p>
+            `;
+            
+            valMessageEl.innerHTML = recommendation;
+            valMessageEl.classList.remove('hidden');
+            document.getElementById('plan-output').classList.add('hidden'); // Oculta qualquer plano gerado
+        }
+        
+        // Função para ocultar a mensagem de validação
+        function hideValidationRecommendation() {
+            document.getElementById('validation-message').classList.add('hidden');
+        }
+
+        // Função para formatar o pace em minutos:segundos
+        function formatPace(paceInMinPerKm) {
+            if (isNaN(paceInMinPerKm) || paceInMinPerKm <= 0) return "--:--";
+            const totalSeconds = paceInMinPerKm * 60;
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = Math.round(totalSeconds % 60);
+            return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(0, '0')}`;
+        }
+        
+        // Função para calcular o Pace e o VO2 Máx
+        function calculatePaceAndVO2() {
+            const distance = parseFloat(document.getElementById('max-distance').value);
+            const totalMinutes = parseFloat(document.getElementById('time-minutes').value);
+            const gender = document.getElementById('gender').value;
+            
+            if (distance > 0 && totalMinutes > 0) {
+                const paceInMinPerKm = totalMinutes / distance;
+                
+                const basePace = paceInMinPerKm;
+                const baseSeconds = basePace * 60;
+
+                // Modificadores de pace em segundos (em relação ao pace de teste)
+                const easyModifier = 60; 
+                const longModifier = 40; 
+                const principalModifier = 10; 
+                const highIntensityModifier = -25; 
+                const regenerativeModifier = 75; 
+
+                // ATUALIZA VARIÁVEL GLOBAL DE ZONAS DE PACE
+                paceZones.base = formatPace(basePace);
+                paceZones.easy = formatPace((baseSeconds + easyModifier) / 60);
+                paceZones.long = formatPace((baseSeconds + longModifier) / 60);
+                paceZones.principal = formatPace((baseSeconds + principalModifier) / 60);
+                paceZones.hit = formatPace((baseSeconds + highIntensityModifier) / 60);
+                paceZones.regenerative = formatPace((baseSeconds + regenerativeModifier) / 60);
+                
+                const velocityMetersPerMin = (distance * 1000) / totalMinutes;
+                const vo2Max = (0.21 * velocityMetersPerMin) + 3.3;
+
+                let vo2Classification = '';
+                if (gender === 'homem') {
+                    if (vo2Max < 35) vo2Classification = 'Baixo (< 35)';
+                    else if (vo2Max < 45) vo2Classification = 'Médio (35-45)';
+                    else if (vo2Max < 55) vo2Classification = 'Bom (45-55)';
+                    else vo2Classification = 'Superior (> 55)';
+                } else { // Mulher
+                    if (vo2Max < 31) vo2Classification = 'Baixo (< 31)';
+                    else if (vo2Max < 41) vo2Classification = 'Médio (31-41)';
+                    else if (vo2Max < 51) vo2Classification = 'Bom (41-51)';
+                    else vo2Classification = 'Superior (> 51)';
+                }
+
+                return {
+                    pace: formatPace(paceInMinPerKm) + ' min/km',
+                    vo2: `${vo2Max.toFixed(2)} mL/kg/min`,
+                    vo2Classification: `Classificação: ${vo2Classification}`,
+                    valid: true
+                };
+
+            } else {
+                paceZones = {};
+                return { 
+                    pace: '--:-- min/km', 
+                    vo2: '-- mL/kg/min', 
+                    vo2Classification: '--', 
+                    valid: false 
+                };
+            }
+        }
+
+        // Função Principal para Geração do Plano
+        function generatePlan() {
+            const paceVo2Data = calculatePaceAndVO2();
+
+            const level = document.getElementById('level').value; // Nível
+            const goal = parseFloat(document.getElementById('goal').value);
+            const frequency = parseInt(document.getElementById('frequency').value);
+            const examDateStr = document.getElementById('exam-date').value;
+            const maxDistance = parseFloat(document.getElementById('max-distance').value);
+            const layoffTime = document.getElementById('layoffTime').value;
+
+            hideValidationRecommendation();
+
+            if (!examDateStr || maxDistance <= 0 || isNaN(maxDistance)) {
+                showTemporaryMessage("Por favor, preencha todos os campos obrigatórios.", "error");
+                return;
+            }
+
+            const examDate = new Date(examDateStr + 'T00:00:00');
+            const today = new Date();
+            const diffTime = Math.abs(examDate.getTime() - today.getTime());
+            const totalWeeks = Math.ceil(diffTime / (1000 * 60 * 60 * 24 * 7));
+
+            const isLongDistanceGoal = goal === 21.1 || goal === 42.2;
+            const MIN_DAYS = 3;
+            const MIN_WEEKS = 26; // 6 meses
+            
+            // --- CONFIGURAÇÃO DA FASE COOPER 12 ADAPTADO ---
+            let cooperSessionCounter = 0;
+            const cooperConfig = COOPER_PARAMS[level];
+            
+            const isBeginner = level === 'iniciante';
+            const freqIndex = Math.min(frequency, 7); 
+            const baseSchedule = baseScheduleTemplates[freqIndex] || baseScheduleTemplates[5];
+            const totalRunningDaysPerWeek = baseSchedule.filter(d => !d.includes('Descanso') && !d.includes('Força')).length;
+
+            const beginnerCooperWeeks = Math.ceil(COOPER_SESSION_LIMIT / Math.max(1, totalRunningDaysPerWeek)); // Quantas semanas leva para 10 sessões
+            const beginnerPhaseWeeks = isBeginner ? beginnerCooperWeeks + Math.ceil(totalWeeks * 0.15) : 0; // Fase Cooper + 15% das semanas para Run/Walk
+            const runWalkStartWeek = beginnerCooperWeeks + 1; // A fase Run/Walk inicia na semana seguinte após o Cooper 12.
+            // --- FIM CONFIGURAÇÃO COOPER 12 ADAPTADO ---
+
+
+            // --- LÓGICA DE BLOQUEIO E NOTIFICAÇÃO ---
+            if (isLongDistanceGoal) {
+                const needsMoreDays = frequency < MIN_DAYS;
+                const needsMoreTime = totalWeeks < MIN_WEEKS;
+                let failureMessage = '';
+
+                if (needsMoreDays) {
+                    failureMessage += `<li>**Dias de Treino:** Recomendado: ${MIN_DAYS} dias/semana. Você selecionou apenas ${frequency} dia(s).</li>`;
+                }
+                
+                if (needsMoreTime) {
+                    failureMessage += `<li>**Prazo de Prova:** Recomendado: ${MIN_WEEKS} semanas (6 meses). Você tem apenas ${totalWeeks} semanas.</li>`;
+                }
+
+                if (failureMessage) {
+                    showValidationRecommendation(failureMessage); 
+                    return; 
+                }
+            }
+            // --- FIM DA LÓGICA DE BLOQUEIO E NOTIFICAÇÃO ---
+
+            if (totalWeeks < 4) {
+                showTemporaryMessage("O prazo para a prova deve ser de pelo menos 4 semanas para um plano efetivo.", "error");
+                return;
+            }
+            
+            // Inicia a geração do plano (Lógica de periodização)
+            const targetPeakVolume = goal * 1.5;
+            let initialVolume;
+            let minPercent, maxPercent;
+
+            switch (layoffTime) {
+                case 'long': minPercent = 0.25; maxPercent = 0.35; break; 
+                case 'moderate': minPercent = 0.40; maxPercent = 0.50; break;
+                case 'active': default: minPercent = 0.60; maxPercent = 0.60; break;
+            }
+
+            const effectiveStartPercent = (minPercent + maxPercent) / 2;
+            initialVolume = targetPeakVolume * effectiveStartPercent;
+            initialVolume = Math.max(8, initialVolume); 
+            
+            // Definições de Periodização
+            const maxVolume = targetPeakVolume;
+            const taperWeeks = 2; 
+            const shockWeeks = Math.ceil(totalWeeks * 0.4); 
+            const baseWeeks = totalWeeks - taperWeeks; 
+            // PhaseShockStart é a semana onde a fase de choque começa (é inclusivo)
+            const phaseShockStart = baseWeeks - shockWeeks + 1; 
+
+            const plan = [];
+            let currentWeeklyVolume = initialVolume;
+            const weeklyVolumes = [];
+            
+            // scheduleMap agora é definido aqui, após 'paceZones' estar populado (em calculatePaceAndVO2)
+            const scheduleMap = {
+                'Descanso Passivo': { name: 'Descanso Passivo (Total)', type: 'Descanso Total', class: 'rest-day', kmFactor: 0 },
+                'Descanso Passivo (24h/Total)': { name: 'Descanso Passivo (24h/Total)', type: 'Descanso Total', class: 'rest-day', kmFactor: 0 },
+                'Corrida Regenerativa': { name: `Corrida Regenerativa (Pace ${paceZones.regenerative})`, type: 'Recuperação Ativa (24h)', class: 'regen-run', kmFactor: 0.08 }, 
+                'Treino Força/Intensidade': { name: 'Força/Intensidade', type: 'Força', class: 'strength-day', kmFactor: 0 }, 
+                'Descanso Ativo (Mobilidade)': { name: 'Descanso Ativo (Mobilidade/Alongamento)', type: 'Descanso Ativo', class: 'active-rest', kmFactor: 0 },
+                'Descanso Ativo (Mobilidade Miofascial)': { name: 'Mobilidade Miofascial (36h)', type: 'Recup. Ativa', class: 'active-rest', kmFactor: 0 },
+                'Treino Força (Musculação Regenerativa)': { name: 'Força (Musculação Regenerativa - 36h)', type: 'Recup. Ativa/Força', class: 'strength-day', kmFactor: 0 },
+                'Forca (Musculacao)': { name: 'Força (Musculação)', type: 'Força', class: 'strength-day', kmFactor: 0 },
+            };
+
+
+            for (let week = 1; week <= totalWeeks; week++) {
+                let volumePercentageIncrease = 0.10; 
+                if ((week % 4 === 0) && week < baseWeeks) { volumePercentageIncrease = -0.20; // Semana de Descanso a cada 4 semanas
+                } else if (week >= baseWeeks - taperWeeks + 1) { volumePercentageIncrease = -0.30; } // Fase Taper
+
+                currentWeeklyVolume *= (1 + volumePercentageIncrease);
+                
+                if (week === totalWeeks) { currentWeeklyVolume = 0; 
+                } else if (week === totalWeeks - 1) { currentWeeklyVolume = Math.min(currentWeeklyVolume, goal * 0.15); 
+                } else if (week > phaseShockStart && week <= baseWeeks - taperWeeks) { currentWeeklyVolume = Math.min(currentWeeklyVolume, maxVolume);
+                } else if (week < baseWeeks) { currentWeeklyVolume = Math.min(currentWeeklyVolume, goal * 0.7); 
+                }
+
+                currentWeeklyVolume = Math.max(initialVolume * 0.5, currentWeeklyVolume); 
+                if(currentWeeklyVolume < 5) currentWeeklyVolume = 5; 
+                
+                weeklyVolumes.push(currentWeeklyVolume);
+                
+                let daysSchedule = baseSchedule.slice();
+                
+                const isShockPhase = week >= phaseShockStart && week <= baseWeeks - taperWeeks;
+                const isTaperPhase = week > totalWeeks - taperWeeks;
+                
+                // --- Determina se é fase de Run/Walk para Iniciantes (APÓS COOPER) ---
+                const isBeginnerIntervalWeek = isBeginner && week >= runWalkStartWeek && week <= beginnerPhaseWeeks;
+
+                const longRunIndex = daysSchedule.findIndex(d => d.includes('Corrida Longa'));
+                
+                if (longRunIndex !== -1) {
+                    const dayAfterLongRunIndex = (longRunIndex + 1) % 7; 
+                    daysSchedule[dayAfterLongRunIndex] = 'Descanso Passivo (24h/Total)';
+                    
+                    if (isLongDistanceGoal && week < totalWeeks) {
+                        const dayAfter24hRestIndex = (longRunIndex + 2) % 7;
+                        let thirtySixHourActivity;
+                        
+                        if (isShockPhase || isTaperPhase) {
+                            thirtySixHourActivity = 'Descanso Ativo (Mobilidade Miofascial)';
+                        } else {
+                            thirtySixHourActivity = 'Treino Força (Musculação Regenerativa)';
+                        }
+                        daysSchedule[dayAfter24hRestIndex] = thirtySixHourActivity;
+                    }
+                }
+                
+                if (isTaperPhase) {
+                    daysSchedule = daysSchedule.map(day => {
+                        if (day.includes('Força') || day.includes('Regenerativa')) {
+                            return 'Descanso Ativo (Mobilidade Miofascial)'; 
+                        } else if (day.includes('Corrida') && !day.includes('Longa')) {
+                            return `Corrida Curta Taper (Pace ${paceZones.easy})`; 
+                        } else if (day.includes('Longa')) {
+                             return 'Descanso Passivo (Total)'; 
+                        }
+                        return day;
+                    });
+                } 
+                else if (isShockPhase && (document.getElementById('level').value === 'avancado' || document.getElementById('level').value === 'atleta_amador')) {
+                    const intensityDayIndex = daysSchedule.findIndex(day => day === 'Treino Força/Intensidade');
+                    
+                    if (intensityDayIndex !== -1) {
+                        let intensityType = 'Fartlek';
+                        if (week - phaseShockStart > shockWeeks / 3) intensityType = 'Intervalado (HIT)';
+                        if (week - phaseShockStart > shockWeeks * 2 / 3) intensityType = 'Subidas (Sprints)';
+
+                        const intensityWeight = 0.25;
+                        const intensityName = `${intensityType} (Pace ${paceZones.hit} - ${intensityWeight*100}% KM)`;
+                        
+                        daysSchedule[intensityDayIndex] = intensityName;
+                        scheduleMap[intensityName] = { name: intensityName, type: 'Intensidade', weight: intensityWeight, class: 'intensity-run', kmFactor: intensityWeight };
+                    }
+                } 
+                else {
+                    daysSchedule = daysSchedule.map(day => {
+                        if (day === 'Treino Força/Intensidade') {
+                            return 'Forca (Musculacao)';
+                        } 
+                        return day;
+                    });
+                }
+                
+                let weekPlan = [];
+                let runs = [
+                    { name: `Corrida Principal (Pace ${paceZones.principal})`, baseName: 'Corrida Principal', weight: 0.35, class: 'main-run' },
+                    { name: `Corrida Longa (Pace ${paceZones.long})`, baseName: 'Corrida Longa', weight: 0.30, class: 'main-run' },
+                    { name: `Corrida Média (Pace ${paceZones.principal})`, baseName: 'Corrida Média', weight: 0.20, class: 'main-run' },
+                    { name: `Corrida Fácil (Pace ${paceZones.easy})`, baseName: 'Corrida Fácil', weight: 0.15, class: 'main-run' },
+                ];
+                
+                daysSchedule.forEach(dayName => {
+                    let activity = { name: dayName, km: 0, class: '' };
+                    let isRunningDay = false;
+                    let km = 0;
+                    
+                    // --- VERIFICA SE É DIA DE COOPER 12 ADAPTADO ---
+                    const isNotRestOrStrength = !dayName.includes('Descanso') && !dayName.includes('Forca');
+                    const isCooperWeek = week <= beginnerCooperWeeks;
+
+                    if (cooperSessionCounter < COOPER_SESSION_LIMIT && isCooperWeek && isNotRestOrStrength) {
+                        const sessionNumber = cooperSessionCounter + 1;
+                        const targetDistanceMeters = cooperConfig.start + (sessionNumber - 1) * cooperConfig.increment;
+                        const targetDistanceKm = targetDistanceMeters / 1000;
+                        
+                        activity.name = `COOPER 12 ADAPTADO (Sessão ${sessionNumber} de ${COOPER_SESSION_LIMIT})`;
+                        activity.subText = `Tente Correr ${targetDistanceKm.toFixed(2).replace('.', ',')} km em ${COOPER_TIME_MINUTES} minutos. Progresso: +${cooperConfig.increment}m.`;
+                        activity.class = 'cooper-12';
+                        activity.km = targetDistanceKm.toFixed(1);
+                        isRunningDay = true;
+                        
+                        cooperSessionCounter++;
+                    } 
+                    // --- FIM DA LÓGICA COOPER 12 ---
+                    
+                    else if (dayName.includes('Corrida')) {
+                        const isTaperRun = dayName.includes('Taper');
+                        const baseRunName = dayName.split('(')[0].trim();
+                        const runType = runs.find(r => r.baseName === baseRunName);
+                        const intensityRunType = scheduleMap[dayName];
+                        
+                        if (isTaperRun) {
+                            km = currentWeeklyVolume * 0.35; 
+                            activity.name = dayName; 
+                            activity.class = 'taper-day';
+                            isRunningDay = true;
+                        } 
+                        // --- LÓGICA DE TREINO INTERVALADO PARA INICIANTES (APÓS COOPER) ---
+                        else if (isBeginnerIntervalWeek && runType && runType.baseName !== 'Corrida Regenerativa') {
+                            const totalWeight = 0.8; 
+                            const effectiveWeight = runType.weight * (1 - (isShockPhase ? 0.25 : 0)) / totalWeight;
+                            km = currentWeeklyVolume * (runType.baseName === 'Corrida Longa' ? 0.35 : effectiveWeight); 
+                            
+                            const intervalText = `(Alternar: Correr 1-2 min (Pace ${paceZones.easy}) / Caminhar 2-3 min)`;
+                            activity.name = `Intervalado Iniciante (Run/Walk) - ${intervalText}`;
+                            activity.class = 'beginner-interval';
+                            isRunningDay = true;
+                        } 
+                        // --- FIM DA LÓGICA DE TREINO INTERVALADO PARA INICIANTES ---
+                        else if (runType) {
+                            const totalWeight = 0.8;
+                            const effectiveWeight = runType.weight * (1 - (isShockPhase ? 0.25 : 0)) / totalWeight;
+                            km = currentWeeklyVolume * (runType.baseName === 'Corrida Longa' ? 0.30 : effectiveWeight); 
+                            activity.name = runType.name; 
+                            activity.class = runType.class;
+                            isRunningDay = true;
+                        } else if (intensityRunType && intensityRunType.kmFactor > 0) {
+                            km = currentWeeklyVolume * intensityRunType.kmFactor;
+                            activity.name = dayName;
+                            activity.class = intensityRunType.class;
+                            isRunningDay = true;
+                        }
+                    } 
+                    else {
+                        const supportDataKey = Object.keys(scheduleMap).find(k => dayName.includes(k.split('(')[0].trim()));
+                        const supportData = scheduleMap[supportDataKey];
+
+                        if (supportData) {
+                            activity.name = supportData.name;
+                            activity.class = supportData.class;
+                            if (supportData.kmFactor > 0) {
+                                km = currentWeeklyVolume * supportData.kmFactor;
+                                isRunningDay = true;
+                            }
+                        }
+                    }
+                    
+                    activity.km = isRunningDay ? Math.max(0, km).toFixed(1) : '0';
+                    weekPlan.push(activity);
+                });
+
+                plan.push({ week, volume: currentWeeklyVolume.toFixed(1), days: weekPlan.slice(0, 7) });
+            }
+
+            const isBeginnerCheck = level === 'iniciante';
+
+            // Renderização
+            renderVolumeIndicators(maxVolume.toFixed(1), (weeklyVolumes.reduce((sum, volume) => sum + volume, 0) / totalWeeks).toFixed(1), weeklyVolumes.reduce((sum, volume) => sum + volume, 0).toFixed(1), totalWeeks, paceVo2Data);
+            
+            renderCalendar(plan, totalWeeks, phaseShockStart, taperWeeks, beginnerCooperWeeks);
+            
+            renderChart(weeklyVolumes, totalWeeks, phaseShockStart, taperWeeks, beginnerCooperWeeks, isBeginnerCheck);
+            
+            renderTechnicalGuidance(paceZones, level, goal, maxDistance, initialVolume, maxVolume, totalWeeks, isLongDistanceGoal, cooperConfig, runWalkStartWeek, totalRunningDaysPerWeek, beginnerCooperWeeks, beginnerPhaseWeeks, paceVo2Data);
+            
+            document.getElementById('plan-output').classList.remove('hidden');
+            switchTab('schedule'); // Mantém o foco no Calendário após gerar o plano.
+        }
+
+        // --- Funções Auxiliares (Renderização, Tabs e Download) ---
+        
+        // Função para alternar entre as abas (AJUSTADA PARA 3 ABAS)
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.add('hidden');
+            });
+            document.querySelectorAll('button[id^="tab-"]').forEach(btn => {
+                btn.classList.remove('tab-active', 'border-blue-500', 'text-blue-600', 'border', 'border-b-0', 'bg-white', 'font-bold');
+                btn.classList.add('border-transparent', 'text-gray-500');
+            });
+
+            const contentEl = document.getElementById(`content-${tabId}`);
+            const tabBtn = document.getElementById(`tab-${tabId}`);
+
+            if (contentEl && tabBtn) {
+                contentEl.classList.remove('hidden');
+                tabBtn.classList.add('tab-active', 'border-blue-500', 'text-blue-600', 'border', 'border-b-0', 'bg-white', 'font-bold');
+                tabBtn.classList.remove('border-transparent', 'text-gray-500');
+            }
+        }
+        
+        // Função que retorna o SVG Icon
+        function getIcon(name) {
+            // SVGs simples para estética e clareza (Conceito Lucide)
+            const icons = {
+                'zap': '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6 mr-3 text-yellow-600 flex-shrink-0"><path d="M13 2L3 14H12L11 22L21 10H12L13 2Z"/></svg>', // Raio/Durabilidade
+                'alert': '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6 mr-3 text-red-600 flex-shrink-0"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>', // Alerta
+                'clock': '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6 mr-3 text-blue-600 flex-shrink-0"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' // Relógio/Monitoramento
+            };
+            return icons[name] || '';
+        }
+        
+        // Implementação da nova seção de Guia de Calçados
+        function renderShoeGuidance() {
+            return `
+                <h3 class="font-bold text-2xl mt-8 text-gray-800 border-b pb-2">👟 Recomendações de Calçado Esportivo</h3>
+                <p class="mt-4 mb-6 text-sm text-gray-700">A vida útil do seu tênis de corrida é fundamental para prevenir lesões, especialmente com o aumento progressivo de volume do seu plano.</p>
+
+                <div class="space-y-6">
+                    
+                    <div class="flex items-start p-4 bg-yellow-50 rounded-lg border border-yellow-300">
+                        ${getIcon('zap')}
+                        <div>
+                            <h4 class="font-bold text-lg text-yellow-800">1. Fatores que influenciam a durabilidade:</h4>
+                            <ul class="list-disc list-inside ml-4 text-sm mt-1 text-gray-700 space-y-1">
+                                <li>**Peso Corporal:** Corredores mais pesados tendem a compactar a espuma mais rapidamente.</li>
+                                <li>**Tipo de Terreno:** Asfalto e concreto (superfícies mais duras) aceleram o desgaste da entressola.</li>
+                                <li>**Estilo de Corrida:** Corredores que aterrisam mais no calcanhar ou pronadores podem ter desgaste irregular.</li>
+                                <li>**Clima:** Correr constantemente na chuva ou em ambientes quentes e húmidos pode degradar os materiais.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start p-4 bg-red-50 rounded-lg border border-red-300">
+                        ${getIcon('alert')}
+                        <div>
+                            <h4 class="font-bold text-lg text-red-800">2. Sinais de que o tênis precisa ser trocado:</h4>
+                            <ul class="list-disc list-inside ml-4 text-sm mt-1 text-gray-700 space-y-1">
+                                <li>**Dor Inexplicável:** Dores nos joelhos, quadris ou canelas que surgem sem causa aparente no treino.</li>
+                                <li>**Desgaste da Sola:** Se a banda de rodagem (parte que toca o chão) estiver completamente lisa em áreas de impacto.</li>
+                                <li>**Entressola Compactada:** Se você sentir que o tênis "murchou" ou perdeu a elasticidade (faça o teste do toque na espuma).</li>
+                                <li>**Instabilidade:** Se o tênis não para de pé quando colocado em uma superfície plana, indicando perda de suporte estrutural.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-start p-4 bg-blue-50 rounded-lg border border-blue-300">
+                        ${getIcon('clock')}
+                        <div>
+                            <h4 class="font-bold text-lg text-blue-800">3. Como monitorar e estender a vida útil:</h4>
+                            <ul class="list-disc list-inside ml-4 text-sm mt-1 text-gray-700 space-y-1">
+                                <li>**Regra dos 500-800 km:** Em média, um tênis de performance dura entre **500 e 800 quilômetros**. **Monitore a quilometragem** de cada par.</li>
+                                <li>**Rotação de Calçados:** Utilize pelo menos dois pares de tênis diferentes para treino. Isso permite que a espuma de um "descanse" e se recupere.</li>
+                                <li>**Nunca Lave na Máquina:** Lave os tênis à mão e deixe-os secar naturalmente (longe do sol). O calor e o movimento da máquina degradam o material.</li>
+                                <li>**Uso Exclusivo:** Use o tênis de corrida apenas para correr. Evite caminhar, ir ao supermercado ou academia com ele.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ATUALIZADO: Recebe paceVo2Data para usar na renderização
+        function renderTechnicalGuidance(paceZones, level, goal, maxDistance, initialVolume, maxVolume, totalWeeks, isLongDistanceGoal, cooperConfig, runWalkStartWeek, totalRunningDaysPerWeek, beginnerCooperWeeks, beginnerPhaseWeeks, paceVo2Data) {
+            const guidanceEl = document.getElementById('technical-guidance');
+            let goalText = document.getElementById('goal').options[document.getElementById('goal').selectedIndex].text;
+
+            let startVolText = '';
+            const initialVolumeKm = initialVolume.toFixed(1);
+            if (document.getElementById('layoffTime').value === 'active') {
+                 startVolText = `O programa inicia na Semana 1 com um volume de **${initialVolumeKm} km** (60% do volume máximo estimado), pois o atleta está ativo.`;
+            } else {
+                startVolText = `O programa inicia na Semana 1 com um volume de **${initialVolumeKm} km**, ajustado devido ao período de inatividade para garantir um retorno seguro.`;
+            }
+
+            const cooperTrainingNote = `
+                <h3 class="font-bold text-xl mt-4 text-red-700 border-b pb-2">🎯 Fase de VO2 Máximo: Cooper 12 Adaptado (${COOPER_SESSION_LIMIT} Sessões)</h3>
+                <p class="mt-2 text-sm text-gray-700">As primeiras **${beginnerCooperWeeks} semanas** do seu treino são focadas no método **Cooper 12 Adaptado**. Este é um treino de **alta intensidade** de 12 minutos, projetado para aumentar rapidamente sua capacidade aeróbica máxima (VO2 Máx) e sua resistência à velocidade.</p>
+                <ul class="list-disc list-inside mt-2 ml-4 text-sm text-red-700 space-y-1">
+                    <li>**Duração da Sessão:** Exatamente **${COOPER_TIME_MINUTES} minutos** de corrida.</li>
+                    <li>**Meta Inicial (Sessão 1):** Você inicia com a meta de **${(cooperConfig.start/1000).toFixed(2).replace('.', ',')} km**.</li>
+                    <li>**Progressão:** Sua meta de distância aumentará em **${cooperConfig.increment} metros** a cada sessão.</li>
+                    <li>**Localização na Planilha:** Dias marcados como **COOPER 12 ADAPTADO**.</li>
+                </ul>
+            `;
+            
+            const runWalkNote = level === 'iniciante' && runWalkStartWeek <= totalWeeks ? `
+                <h3 class="font-bold text-xl mt-4 text-amber-700 border-b pb-2">🏃 Protocolo Run/Walk para Iniciantes (Segurança no Volume)</h3>
+                <p class="mt-2 text-sm text-gray-700">Após a conclusão das ${COOPER_SESSION_LIMIT} Sessões Cooper (a partir da Semana **${runWalkStartWeek}**), seus treinos de corrida voltarão ao formato **Caminhada/Corrida (Run/Walk)** até a Semana **${beginnerPhaseWeeks}**.</p>
+                <p class="text-sm mt-1 text-amber-700 font-semibold">Regra: Alternar entre Correr 1-2 minutos (Pace Fácil) e Caminhar 2-3 minutos (Pace de Caminhada).</p>
+            ` : '';
+            
+            const longDistanceRecoveryText = isLongDistanceGoal ? `
+                <h3 class="font-bold text-xl mt-4 text-gray-700 border-b pb-2">Regras de Recuperação de Longão (Meia/Maratona):</h3>
+                <p class="mt-2 text-sm text-gray-700">Para prevenir lesões e garantir a recuperação muscular após treinos longos:</p>
+                <ul class="list-disc list-inside mt-2 ml-4 text-sm text-gray-700 space-y-1">
+                    <li>**24 Horas:** O dia imediatamente após o Longão é sempre **Descanso Passivo (Total)**.</li>
+                    <li>**36 Horas:** O segundo dia após o Longão é reservado para **Descanso Ativo** ou **Força Regenerativa** (dependendo da fase).</li>
+                </ul>
+            ` : '';
+            
+            const periodizationPhases = `
+                <h3 class="font-bold text-xl mt-4 text-blue-700 border-b pb-2">📚 Filosofia de Periodização (Após o Cooper 12)</h3>
+                <p class="mt-2 text-sm text-gray-700">Seu plano é dividido em fases para otimizar o ganho de volume, força e velocidade, evitando o *overtraining*:</p>
+                <ul class="list-disc list-inside mt-2 ml-4 text-sm text-gray-700 space-y-1">
+                    <li>**Volume e Início:** O programa tem ${totalWeeks} semanas, com pico de volume semanal de **${maxVolume.toFixed(1)} km**. ${startVolText}</li>
+                    <li>**Fase Base:** Foco em construir resistência com treinos de **Corrida Longa** e **Força (Musculação)**. Os volumes aumentam progressivamente.</li>
+                    <li>**Semana de Descanso (A cada 4 semanas):** O volume é reduzido em **20%** para permitir a supercompensação e prevenir lesões.</li>
+                    <li>**Fase de Choque (Intensidade):** Foco no ganho de velocidade e potência. Os treinos de intensidade (Fartlek, HIT ou Subidas) são introduzidos e se tornam mais agressivos.</li>
+                    <li>**Fase Taper (2 Semanas Finais):** Redução drástica do volume para o pico de performance. Ênfase total em **Mobilidade Miofascial** e **Descanso**. O último Longão ocorre 3 semanas antes da prova.</li>
+                </ul>
+            `;
+            
+            // ATUALIZADO: Usando paceVo2Data.pace
+            const paceGuidance = `
+                <h3 class="font-bold text-xl mt-4 text-green-700 border-b pb-2">⚙️ Zonas de Pace Personalizadas</h3>
+                <p class="mt-2 text-sm text-gray-700">Seu Pace de teste foi **${paceVo2Data.pace}**. A partir dele, definimos suas zonas de esforço:</p>
+                <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                    <div class="p-3 rounded-lg bg-green-50 border border-green-200">
+                        <p class="font-semibold text-green-800">Pace Fácil/Recuperação:</p>
+                        <p class="text-lg font-bold text-green-600">${paceZones.easy}</p>
+                        <p class="text-xs text-gray-600">Usado em dias de volume baixo ou após longos períodos sentindo fadiga.</p>
+                    </div>
+                    <div class="p-3 rounded-lg bg-blue-50 border border-blue-200">
+                        <p class="font-semibold text-blue-800">Pace Principal/Médio:</p>
+                        <p class="text-lg font-bold text-blue-600">${paceZones.principal}</p>
+                        <p class="text-xs text-gray-600">Usado para treinos de volume principal na semana.</p>
+                    </div>
+                    <div class="p-3 rounded-lg bg-red-50 border border-red-200">
+                        <p class="font-semibold text-red-800">Pace Intensidade (HIT/Intervalo):</p>
+                        <p class="text-lg font-bold text-red-600">${paceZones.hit}</p>
+                        <p class="text-xs text-gray-600">Usado na fase de choque. É o seu ritmo mais rápido de sustentação curta.</p>
+                    </div>
+                    <div class="p-3 rounded-lg bg-indigo-50 border border-indigo-200">
+                        <p class="font-semibold text-indigo-800">Pace Longão:</p>
+                        <p class="text-lg font-bold text-indigo-600">${paceZones.long}</p>
+                        <p class="text-xs text-gray-600">Usado na corrida mais longa da semana. Foco em manter o pace do início ao fim.</p>
+                    </div>
+                </div>
+            `;
+            
+            // ATUALIZADO: Usando paceVo2Data.vo2 e paceVo2Data.vo2Classification
+            const vo2Guidance = `
+                <h3 class="font-bold text-xl mt-4 text-purple-700 border-b pb-2">❤️ VO2 Máximo e Classificação</h3>
+                <p class="mt-2 text-sm text-gray-700">Seu consumo máximo de oxigênio (VO2 Máx) estimado é de **${paceVo2Data.vo2}** (${paceVo2Data.vo2Classification.split(': ')[1]}). O Treino Cooper 12 é o principal protocolo para tentar aumentar esse valor no início do seu plano.</p>
+            `;
+
+
+            guidanceEl.innerHTML = `
+                <h2 class="text-2xl font-semibold mb-6 text-gray-800 border-b pb-2">Guia do Treinador: Plano ${goalText} em ${totalWeeks} Semanas</h2>
+                
+                ${paceGuidance}
+                ${vo2Guidance}
+                ${level === 'iniciante' ? cooperTrainingNote : ''}
+                ${runWalkNote}
+                ${periodizationPhases}
+                ${longDistanceRecoveryText}
+
+                <div class="mt-8 p-4 bg-yellow-50 rounded-lg border border-yellow-300">
+                    <p class="font-semibold text-yellow-800">⚠️ Lembrete Importante:</p>
+                    <p class="text-sm text-gray-700">A **Musculação de Força** é tão crucial quanto correr. Ela previne lesões e aumenta a potência do passo. Nunca pule os dias de "Força" na sua planilha.</p>
+                </div>
+                
+                ${renderShoeGuidance()} <!-- NOVA SEÇÃO ADICIONADA -->
+            `;
+        }
+
+        // ATUALIZADO: Recebe paceVo2Data e injeta Pace/VO2 no grid
+        function renderVolumeIndicators(peakVolume, avgVolume, totalVolume, totalWeeks, paceVo2Data) {
+            const gridEl = document.getElementById('indicators-grid');
+            gridEl.innerHTML = ''; 
+
+            // 1. CARDS DE PACE E VO2 (Os solicitados)
+            const paceCard = {
+                title: 'Seu Pace Médio', 
+                value: paceVo2Data.pace, 
+                color: '#3b82f6', 
+                smallText: paceVo2Data.valid ? 'Ritmo base do seu teste' : 'Preencha o teste acima'
+            };
+            
+            const vo2Card = {
+                title: 'VO2 Máximo Estimado', 
+                value: paceVo2Data.vo2, 
+                color: '#10b981', 
+                smallText: `${paceVo2Data.vo2Classification}`
+            };
+
+            const initialMetrics = [paceCard, vo2Card];
+
+            // 2. Outras métricas de volume
+            const totalPlanKm = parseFloat(totalVolume);
+            const monthlyAvg = (parseFloat(avgVolume) * 4.34).toFixed(1);
+            
+            const volumeMetrics = [
+                { title: 'Volume Máximo Semanal (Pico)', value: `${peakVolume} km`, color: '#f59e0b', smallText: 'Pico na fase de choque' },
+                { title: 'Média Semanal do Plano', value: `${avgVolume} km`, color: '#8b5cf6', smallText: `~ ${monthlyAvg}km/mês` },
+                { title: 'Total Acumulado no Plano', value: `${totalVolume} km`, color: '#ef4444', smallText: 'Volume total do seu ciclo' },
+                { title: 'Semanas de Treino Disponíveis', value: `${totalWeeks}`, color: '#065f46', smallText: 'Do início até a prova' },
+            ];
+            
+            const allMetrics = [...initialMetrics, ...volumeMetrics]; // Combina Pace/VO2 com as métricas de volume
+
+            allMetrics.forEach(metric => {
+                const card = document.createElement('div');
+                card.className = 'p-3 rounded-lg border bg-white shadow-sm';
+                card.innerHTML = `
+                    <p class="text-xs font-medium text-gray-500 uppercase">${metric.title}</p>
+                    <p class="text-2xl font-bold mt-1" style="color: ${metric.color};">${metric.value}</p>
+                    <p class="text-xs text-gray-400 mt-1">
+                        ${metric.smallText || ''}
+                    </p>
+                `;
+                gridEl.appendChild(card);
+            });
+        }
+
+        // ATUALIZADO: Adicionando parâmetros de periodização para a nova estrutura de agrupamento
+        function renderCalendar(plan, totalWeeks, phaseShockStart, taperWeeks, beginnerCooperWeeks) {
+            const calendarEl = document.getElementById('training-calendar');
+            calendarEl.innerHTML = '';
+            const daysOfWeek = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+
+            plan.forEach(weekData => {
+                // Mesocycle grouping (a cada 4 semanas)
+                if ((weekData.week - 1) % 4 === 0) {
+                    const mesocycleRow = document.createElement('div');
+                    // col-span-full garante que ele se espalhe pelas 7 colunas
+                    mesocycleRow.className = 'col-span-full text-center py-2 mt-4 mb-2 bg-indigo-100 text-indigo-800 font-bold rounded-lg shadow-inner';
+                    const phaseNumber = Math.floor((weekData.week - 1) / 4) + 1;
+                    
+                    let phaseName = 'Fase Base (Volume)';
+                    
+                    // Lógica para determinar a fase (em ordem de precedência)
+                    if (weekData.week > totalWeeks - taperWeeks) {
+                        phaseName = 'Fase Taper (Pico de Performance)';
+                    } else if (weekData.week >= phaseShockStart) {
+                        phaseName = 'Fase de Choque (Intensidade)';
+                    } else if (weekData.week <= beginnerCooperWeeks && document.getElementById('level').value === 'iniciante') {
+                        phaseName = 'Fase Inicial (VO2 Máx e Adaptação)';
+                    }
+
+                    mesocycleRow.textContent = `MESOCICLO ${phaseNumber} | ${phaseName} (Semana ${weekData.week} a ${Math.min(weekData.week + 3, totalWeeks)})`;
+                    calendarEl.appendChild(mesocycleRow);
+                    
+                    // Adiciona os cabeçalhos de dias da semana abaixo do título do mesociclo
+                    daysOfWeek.forEach(day => {
+                        const header = document.createElement('div');
+                        header.className = 'calendar-header-day';
+                        header.textContent = day;
+                        calendarEl.appendChild(header);
+                    });
+                }
+                
+                // Renderiza os dias individuais da semana
+                weekData.days.forEach((day, index) => {
+                    const cell = document.createElement('div');
+                    cell.className = `calendar-cell ${day.class} flex flex-col justify-between`;
+                    
+                    if (index === 0) {
+                        cell.innerHTML += `<span class="week-number">Semana ${weekData.week} / ${totalWeeks}</span>`;
+                    } else {
+                        cell.innerHTML += `<span class="week-number invisible">Semana ${weekData.week} / ${totalWeeks}</span>`;
+                    }
+                    
+                    let nameDisplay = day.name.replace(' (Alternar:', '<br>(Alternar:').replace(' (Pace', '<br>(Pace');
+                    
+                    cell.innerHTML += `<p class="font-semibold text-center">${nameDisplay}</p>`; 
+
+                    if (day.subText) {
+                        cell.innerHTML += `<p class="text-xs text-gray-600 mt-1">${day.subText}</p>`;
+                    }
+                    
+                    if (parseFloat(day.km) > 0) {
+                        cell.innerHTML += `<p class="font-bold text-lg mt-auto">${day.km.replace('.', ',')} km</p>`;
+                    } else {
+                        let extraInfo = '';
+                        if (day.name.includes('Passivo')) {
+                            extraInfo = 'Recup. Total (24-36h)';
+                        } else if (day.name.includes('Musculação')) {
+                            extraInfo = 'Foco em Força';
+                        } else if (day.name.includes('Mobilidade')) {
+                             extraInfo = 'Miofascial/Alongamento';
+                        }
+                        cell.innerHTML += `<p class="mt-auto text-sm text-gray-500 font-medium">${extraInfo}</p>`;
+                    }
+                    
+                    calendarEl.appendChild(cell);
+                });
+            });
+        }
+
+        // ATUALIZADO: Implementação da coloração dos pontos de dados por ciclo de treinamento
+        function renderChart(weeklyVolumes, totalWeeks, phaseShockStart, taperWeeks, beginnerCooperWeeks, isBeginner) {
+            const ctx = document.getElementById('volumeChart').getContext('2d');
+            if (volumeChartInstance) {
+                volumeChartInstance.destroy();
+            }
+            
+            const labels = weeklyVolumes.map((volume, i) => {
+                const week = i + 1;
+                let phaseName = 'Base'; // Default
+                
+                // Lógica de Fase
+                if (week > totalWeeks - taperWeeks) {
+                    phaseName = 'Taper';
+                } else if (week >= phaseShockStart) {
+                    phaseName = 'Choque';
+                } else if (week <= beginnerCooperWeeks && isBeginner) {
+                    phaseName = 'Adaptação/VO2';
+                } else if (week % 4 === 0 && week < totalWeeks - taperWeeks) {
+                     phaseName = 'Descanso';
+                }
+                
+                // Formatado para X-axis: Semana | Fase
+                return `Sem ${week}\n(${phaseName})`;
+            });
+            
+            // --- Implementação da coloração dos pontos de dados por ciclo ---
+            const pointColors = weeklyVolumes.map((volume, i) => {
+                const week = i + 1;
+                
+                // Taper (Mais Crítico - Vermelho)
+                if (week > totalWeeks - taperWeeks) {
+                    return '#dc2626'; // Vermelho (red-600)
+                } 
+                // Choque (Crítico - Laranja Escuro)
+                else if (week >= phaseShockStart) {
+                    return '#ea580c'; // Laranja Escuro (orange-600)
+                } 
+                // Descanso (Recuperação - Verde)
+                else if (week % 4 === 0 && week < totalWeeks - taperWeeks) {
+                    return '#10b981'; // Verde (green-500)
+                } 
+                // Adaptação/Base (Lighter - Azul)
+                else {
+                    return '#3b82f6'; // Azul (blue-500)
+                }
+            });
+            // --- Fim da Implementação de cores ---
+
+
+            volumeChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Volume Semanal (km)',
+                        data: weeklyVolumes,
+                        borderColor: '#3b82f6', // Linha principal azul
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)', // Área de preenchimento suave
+                        fill: true,
+                        tension: 0.3,
+                        
+                        // Cores dos pontos baseadas na fase
+                        pointBackgroundColor: pointColors, 
+                        pointBorderColor: 'white',
+                        pointBorderWidth: 2,
+                        pointRadius: 6, // Pontos maiores para destaque
+                        pointHoverRadius: 8,
+                        
+                        borderWidth: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { 
+                            beginAtZero: true, 
+                            title: { 
+                                display: true, 
+                                text: 'Volume (km)' 
+                            } 
+                        },
+                        x: { 
+                            title: { 
+                                display: true, 
+                                text: 'Período de Treinamento' // NOME DO EIXO X ALTERADO
+                            },
+                            ticks: {
+                                // Força a quebra de linha no label
+                                callback: function(value, index, values) {
+                                    if (this.getLabelForValue(value)) {
+                                        return this.getLabelForValue(value).split('\n');
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // --- Lógica do FAQ (Substituindo Download/Pagamento) ---
+        function openFaqModal() {
+            if (document.getElementById('plan-output').classList.contains('hidden')) {
+                showTemporaryMessage("Gere o plano de treino primeiro para visualizar o FAQ.", "error");
+                return;
+            }
+            document.getElementById('faqModal').style.display = 'block';
+        }
+
+        function closeFaqModal() {
+            document.getElementById('faqModal').style.display = 'none';
+        }
+        
+        // Funções de Download (Mantidas apenas para a estrutura, mas não acessíveis via botão principal)
+        function performDownload(fullName, cpf) {
+            // Lógica de download de PDF (Manteria se o botão fosse reativado)
+            showTemporaryMessage("Função de download do PDF desativada. Para simular, descomente performDownload() e simulatePayment()", "error");
+        }
+        
+        // Função de Pagamento Simulada (Inacessível)
+        function simulatePayment() {
+            // Lógica de simulação de pagamento (Inacessível pelo botão principal)
+        }
+        
+        // --- Fim Lógica do FAQ ---
+
+        // Inicialização
+        document.addEventListener('DOMContentLoaded', () => {
+            const today = new Date();
+            const defaultDate = new Date(today.setMonth(today.getMonth() + 6)).toISOString().split('T')[0];
+            document.getElementById('exam-date').value = defaultDate;
+            
+            calculatePaceAndVO2(); // Inicializa paceZones com valores default
+            
+            // Inicializa a aba ativa
+            switchTab('schedule');
+        });
+
+    </script>
+</body>
+</html>
